@@ -1,0 +1,8 @@
+
+import os
+from flask import Flask
+from app.config import config_by_name
+from app.extensions import db, migrate, socketio
+
+def create_app(config_name: str = None) -> Flask:
+    app = Flask(__name)

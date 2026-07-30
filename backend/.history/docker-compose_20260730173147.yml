@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  # Real-Time Dynamic Cache Storage Engine
+  redis:
+    image: redis:7.2-alpine
+    container_name: linkup_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  # Relational Storage Engine Core
+  postgres:
+    image: postgres:16-alpine
+    container_name: linkup_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: your_secure_password
+      POSTGRES_DB: linkup_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  redis_data:
+  postgres_data:
