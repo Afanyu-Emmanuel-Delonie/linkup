@@ -196,9 +196,6 @@ def forgot_password():
 
     if otp_service.is_on_cooldown('password_reset', email):
         return jsonify(generic_response), 200
-    
-    if otp_service.is_on_cooldown('password_reset', email):
-        return jsonify(generic_response), 200
 
     otp = otp_service.generate_and_store_otp('password_reset', email)
     send_otp_email(email, otp, 'password_reset')
