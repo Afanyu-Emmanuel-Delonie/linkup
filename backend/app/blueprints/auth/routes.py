@@ -1,5 +1,6 @@
 import jwt
 from datetime import datetime, timezone
+from sqlalchemy import or_
 from flask import Blueprint, request, jsonify, current_app
 from app.extensions import db
 from app.blueprints.auth.models import User
@@ -50,14 +51,23 @@ def signup():
     if User.query.filter_by(username=username).first():
         return jsonify({'error': 'Identity conflict: Username is already taken'}), 409
 
+    new_user = None
     try:
+        # Phase 1: Stage and Commit the relational data securely inside PostgreSQL
         new_user = User(email=email, username=username, display_name=display_name)
         new_user.set_password(password)
         new_user.is_verified = False
 
         db.session.add(new_user)
-        db.session.commit()
+        db.session.commit() 
 
+    except Exception as db_err:
+        db.session.rollback()  
+        print(f"[DATABASE ENGINE ERROR] Postgres user write aborted: {str(db_err)}")
+        return jsonify({'error': 'Internal storage sub-system write failure'}), 500
+
+    try:
+        # Phase 2: Execute Redis cache registration and fire off the network communication email
         otp = otp_service.generate_and_store_otp('signup', email)
         send_otp_email(email, otp, 'signup')
 
@@ -66,10 +76,19 @@ def signup():
             'user': _public_user(new_user)
         }), 201
 
-    except Exception:
-        db.session.rollback()
-        return jsonify({'error': 'Internal storage sub-system write failure'}), 500
+    except Exception as external_svc_err:
+        print(f"[CRITICAL INTEGRATION ERROR] External services failed post-commit: {str(external_svc_err)}")
+        
+        # Phase 3: The Compensating Transaction
+        # If Redis or the SMTP engine fails, manually purge the user record to enforce absolute atomicity.
+        try:
+            db.session.delete(new_user)
+            db.session.commit()
+            print(f"[COMPENSATING SUCCESS] Rolled back PostgreSQL record for {email} cleanly.")
+        except Exception as fatal_orphan_err:
+            print(f"[FATAL DATA INCONSISTENCY] Failed to clean up user record: {str(fatal_orphan_err)}")
 
+        return jsonify({'error': 'Verification delivery infrastructure failure. Please try again.'}), 500
 
 @auth_bp.route('/verify-email', methods=['POST'])
 def verify_email():
@@ -135,16 +154,18 @@ def resend_otp():
 def login():
     data = request.get_json() or {}
 
-    identifier = data.get('email', '').strip().lower()
+    identifier = (data.get('identifier') or data.get('email') or data.get('username') or '').strip().lower()
     password = data.get('password', '')
 
     if not identifier or not password:
-        return jsonify({'error': 'Missing required fields: email, password'}), 400
+        return jsonify({'error': 'Missing required fields: identifier, password'}), 400
 
-    user = User.query.filter_by(email=identifier).first()
+    user = User.query.filter(
+        or_(User.email == identifier, User.username == identifier)
+    ).first()
 
     if not user or not user.check_password(password):
-        return jsonify({'error': 'Invalid email or password'}), 401
+        return jsonify({'error': 'Invalid identifier or password'}), 401
 
     if not user.is_verified:
         return jsonify({'error': 'Account not verified. Please verify your email before logging in'}), 403
@@ -173,6 +194,9 @@ def forgot_password():
     if not user:
         return jsonify(generic_response), 200
 
+    if otp_service.is_on_cooldown('password_reset', email):
+        return jsonify(generic_response), 200
+    
     if otp_service.is_on_cooldown('password_reset', email):
         return jsonify(generic_response), 200
 
