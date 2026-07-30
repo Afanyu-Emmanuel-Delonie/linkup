@@ -40,19 +40,30 @@ def generate_and_store_otp(purpose: str, email: str) -> str:
     return otp
 
 
+# Atomic Lua script: increments attempts and returns (stored_hash, attempts) in one round-trip.
+# This eliminates the race condition where parallel requests could bypass the attempt limit.
+_VERIFY_LUA = """
+local hash = redis.call('GET', KEYS[1])
+if not hash then return {false, 0} end
+local attempts = redis.call('INCR', KEYS[2])
+if attempts == 1 then
+  local ttl = redis.call('TTL', KEYS[1])
+  if ttl > 0 then redis.call('EXPIRE', KEYS[2], ttl) end
+end
+return {hash, attempts}
+"""
+
+
 def verify_otp(purpose: str, email: str, submitted_otp: str) -> bool:
     max_attempts = current_app.config['OTP_MAX_ATTEMPTS']
     otp_key = _otp_key(purpose, email)
     attempts_key = _attempts_key(purpose, email)
 
-    stored_hash = redis_client.get(otp_key)
-    if stored_hash is None:
+    result = redis_client.eval(_VERIFY_LUA, 2, otp_key, attempts_key)
+    if not result or not result[0]:
         return False
 
-    attempts = redis_client.incr(attempts_key)
-    if attempts == 1:
-        ttl = redis_client.ttl(otp_key)
-        redis_client.expire(attempts_key, ttl if ttl and ttl > 0 else current_app.config['OTP_EXPIRE_SECONDS'])
+    stored_hash, attempts = result[0], result[1]
 
     if attempts > max_attempts:
         redis_client.delete(otp_key, attempts_key)

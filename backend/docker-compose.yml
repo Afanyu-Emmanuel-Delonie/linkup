@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Real-Time Dynamic Cache Storage Engine
   redis:
@@ -18,9 +16,9 @@ services:
     container_name: linkup_postgres
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: your_secure_password
-      POSTGRES_DB: linkup_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5432:5432"
     volumes:
@@ -34,11 +32,11 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - FLASK_ENV=development
-      - HOST=0.0.0.0
-      - PORT=5000
-      - SECRET_KEY=9e7c3b9dc563b12368c8194ad811bc2315a6b010df042b1efd630b42f210d54a
-      - DATABASE_URL=postgresql+psycopg://postgres:your_secure_password@postgres:5432/linkup_db
+      - FLASK_ENV=${FLASK_ENV:-development}
+      - HOST=${HOST:-0.0.0.0}
+      - PORT=${PORT:-5000}
+      - SECRET_KEY=${SECRET_KEY}
+      - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
     depends_on:
