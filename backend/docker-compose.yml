@@ -36,6 +36,7 @@ services:
       - HOST=${HOST:-0.0.0.0}
       - PORT=${PORT:-5000}
       - SECRET_KEY=${SECRET_KEY}
+      - MESSAGE_ENCRYPTION_KEY=${MESSAGE_ENCRYPTION_KEY}
       - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_HOST=redis
       - REDIS_PORT=6379

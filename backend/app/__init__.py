@@ -20,9 +20,15 @@ def create_app(config_name: str = None) -> Flask:
     socketio.init_app(app, async_mode=os.getenv('SOCKETIO_ASYNC_MODE'))
     
     from .blueprints.auth.models import User
+    from .blueprints.chat.model import DirectMessageRoom, DirectMessage
 
     from .blueprints.auth.routes import auth_bp
     app.register_blueprint(auth_bp, url_prefix='/api/v1/auth')
+
+    from .blueprints.chat.routes import chat_bp
+    app.register_blueprint(chat_bp, url_prefix='/api/v1/chat')
+
+    from .ws import events, chat  # noqa: F401  (registers @socketio.on handlers)
 
     @app.route('/health', methods=['GET'])
     def health_check():

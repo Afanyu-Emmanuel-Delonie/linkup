@@ -1,24 +1,14 @@
-import jwt
-from datetime import datetime, timezone
 from sqlalchemy import or_
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.blueprints.auth.models import User
+from app.blueprints.auth.jwt_utils import generate_jwt_token
 from app.services import otp_service
 from app.services.email_service import send_otp_email
 
 auth_bp = Blueprint('auth', __name__)
 
 RESEND_PURPOSES = {'signup', 'password_reset'}
-
-
-def generate_jwt_token(user_id: str) -> str:
-    payload = {
-        'sub': str(user_id),
-        'iat': datetime.now(timezone.utc),
-        'exp': datetime.now(timezone.utc) + current_app.config['JWT_ACCESS_TOKEN_EXPIRES']
-    }
-    return jwt.encode(payload, current_app.config['SECRET_KEY'], algorithm='HS256')
 
 
 def _public_user(user: User) -> dict:

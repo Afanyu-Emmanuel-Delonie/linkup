@@ -19,6 +19,7 @@ def validate_production_env() -> None:
     _required_env("SMTP_HOST")
     _required_env("SMTP_USERNAME")
     _required_env("SMTP_PASSWORD")
+    _required_env("MESSAGE_ENCRYPTION_KEY")
 
 
 class Config:
@@ -28,6 +29,12 @@ class Config:
     # Database configuration
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "")
+
+    # Symmetric key used to encrypt message content at rest (Fernet: 32 url-safe
+    # base64-encoded bytes). Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Kept separate from SECRET_KEY so rotating one doesn't invalidate the other.
+    MESSAGE_ENCRYPTION_KEY = os.getenv("MESSAGE_ENCRYPTION_KEY", "")
 
     # Token lifespan rules
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=2)

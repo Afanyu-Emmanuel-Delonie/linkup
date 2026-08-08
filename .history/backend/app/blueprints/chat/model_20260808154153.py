@@ -1,0 +1,8 @@
+from app.extensions import db
+from datetime import datetime
+from cryptography.fernet import Fernet
+from flask import current_app
+import uuid
+
+class DirrectMessageRoom(db.Model):
+    

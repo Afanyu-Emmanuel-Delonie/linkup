@@ -23,6 +23,9 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
+    # adding the last seen feature
+    last_seen = db.Column(db.DateTime, default=datetime.utcnow, index=True, nullable=True)
+    
     def __init__(self, email, username, display_name, **kwargs):
         super().__init__(**kwargs)
         
